@@ -9,58 +9,55 @@ import SwiftUI
 
 @main
 struct LumoraApp: App {
-    @StateObject private var viewModel = MainViewModel()
-    @AppStorage("themePreference") private var themePreference: String = "System"
+    @StateObject private var viewModel = LumoraViewModel()
     
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(viewModel)
-                .preferredColorScheme(colorScheme)
-                // Adds a beautiful native unified titlebar
-                .onAppear {
-                    NSWindow.allowsAutomaticWindowTabbing = false
+            ZStack {
+                // 1. The Living Background
+                AnimatedBackground()
+                
+                // 2. The Floating UI
+                HStack(spacing: 0) {
+                    SidebarView()
+                    EditorView()
                 }
+            }
+            .environmentObject(viewModel)
+            .ignoresSafeArea()
+            .frame(minWidth: 1000, minHeight: 700)
         }
-        .windowToolbarStyle(.unified(showsTitle: false))
-        .commands {
-            LumoraCommands(viewModel: viewModel)
-        }
-        
-        Settings {
-            SettingsView()
-        }
-    }
-    
-    private var colorScheme: ColorScheme? {
-        switch themePreference {
-        case "Light": return .light
-        case "Dark": return .dark
-        default: return nil
-        }
+        // Hides standard macOS chrome for a seamless glass window
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
     }
 }
 
-// MARK: - Keyboard Shortcuts
-struct LumoraCommands: Commands {
-    @ObservedObject var viewModel: MainViewModel
+// MARK: - Animated Background
+struct AnimatedBackground: View {
+    @State private var start = UnitPoint(x: 0, y: 0)
+    @State private var end = UnitPoint(x: 1, y: 1)
     
-    var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("Start Recording") {
-                viewModel.startRecording()
-            }
-            .keyboardShortcut("R", modifiers: .command)
-            
-            Button("Stop Recording") {
-                viewModel.stopRecording()
-            }
-            .keyboardShortcut(".", modifiers: .command)
-            
-            Button("Generate Notes") {
-                Task { await viewModel.generateNotes() }
-            }
-            .keyboardShortcut("G", modifiers: .command)
+    var body: some View {
+        LinearGradient(
+            colors: [
+                DesignSystem.softCream,
+                DesignSystem.babyBlue,
+                DesignSystem.warmWhite,
+                DesignSystem.softCyan
+            ],
+            startPoint: start,
+            endPoint: end
+        )
+        .animation(.easeInOut(duration: 15).repeatForever(autoreverses: true), value: start)
+        .onAppear {
+            start = UnitPoint(x: 1, y: 0)
+            end = UnitPoint(x: 0, y: 1)
         }
+        // Add a subtle noise overlay to make it feel tangible
+        .overlay(
+            Color.white.opacity(0.1)
+                .blendMode(.overlay)
+        )
     }
 }

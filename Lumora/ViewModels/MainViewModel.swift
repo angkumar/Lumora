@@ -9,7 +9,7 @@ import SwiftUI
 import Combine
 
 @MainActor
-struct MainViewModel: ObersvableObject {
+class MainViewModel: ObservableObject {
     @Published var appState: AppState = .ready
     @Published var currentTranscript: String = ""
     @Published var currentNotes: String = ""

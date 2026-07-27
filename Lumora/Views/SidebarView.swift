@@ -2,111 +2,115 @@
 //  SidebarView.swift
 //  Lumora
 //
-//  Created by Angad Kumar on 7/25/26.
-//
-
 
 import SwiftUI
 
 struct SidebarView: View {
-    @EnvironmentObject var viewModel: LumoraViewModel
-    @State private var hoveredItem: String? = nil
-    
-    let menuItems = ["Today", "Recent", "Favorites", "Settings"]
-    
+    @EnvironmentObject private var viewModel: LumoraViewModel
+    @Environment(\.openSettings) private var openSettings
+    @State private var selectedItem = "Today"
+
+    private let navigation = [
+        SidebarNavigationItem(title: "Today", icon: "sun.max"),
+        SidebarNavigationItem(title: "Recent Sessions", icon: "clock"),
+        SidebarNavigationItem(title: "Favorites", icon: "star"),
+        SidebarNavigationItem(title: "Settings", icon: "gearshape")
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            // Brand Header
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(DesignSystem.babyBlue)
-                    .background(
-                        Circle().fill(DesignSystem.textDark).frame(width: 36, height: 36)
-                    )
-                Text("Lumora")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundColor(DesignSystem.textDark)
+        GlassPanel(padding: 18, tint: .white.opacity(0.36)) {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                searchField
+                navigationItems
+                sessionList
+                Spacer(minLength: 12)
+                proFooter
             }
-            .padding(.bottom, 20)
-            
-            // Menu Items
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(menuItems, id: \.self) { item in
-                    SidebarItem(
-                        title: item,
-                        icon: iconFor(item),
-                        isSelected: item == "Today",
-                        isHovered: hoveredItem == item
-                    )
-                    .onHover { hover in
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            hoveredItem = hover ? item : nil
-                        }
+        }
+        .frame(width: viewModel.isSidebarCollapsed ? 78 : 284)
+        .animation(LumoraMotion.sidebar, value: viewModel.isSidebarCollapsed)
+    }
+
+    private var header: some View {
+        HStack {
+            LumoraLogo(compact: viewModel.isSidebarCollapsed)
+            Spacer()
+            Button {
+                viewModel.toggleSidebar()
+            } label: {
+                Image(systemName: "sidebar.leading")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(LumoraColor.muted)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Toggle sidebar")
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+            if !viewModel.isSidebarCollapsed {
+                Text("Search sessions")
+            }
+        }
+        .font(LumoraType.metadata)
+        .foregroundStyle(LumoraColor.muted)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.36), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityLabel("Search sessions")
+    }
+
+    private var navigationItems: some View {
+        VStack(spacing: 6) {
+            ForEach(navigation) { item in
+                SidebarItemView(
+                    item: item,
+                    isSelected: selectedItem == item.title,
+                    isCollapsed: viewModel.isSidebarCollapsed
+                ) {
+                    if item.title == "Settings" {
+                        openSettings()
+                    } else {
+                        selectedItem = item.title
                     }
                 }
             }
-            
-            Spacer()
-            
-            // Storage/Pro Indicator
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Lumora Pro")
-                    .font(.system(size: 13, weight: .bold))
-                Text("Unlimited AI context")
-                    .font(.system(size: 12))
-                    .foregroundColor(DesignSystem.textMuted)
-            }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.4))
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-        }
-        .padding(24)
-        .frame(width: 260)
-        .frame(maxHeight: .infinity)
-        .liquidGlass(radius: DesignSystem.cornerRadiusLarge)
-        .padding(.vertical, 24)
-        .padding(.leading, 24)
-    }
-    
-    private func iconFor(_ item: String) -> String {
-        switch item {
-        case "Today": return "sun.max.fill"
-        case "Recent": return "clock.fill"
-        case "Favorites": return "star.fill"
-        case "Settings": return "gearshape.fill"
-        default: return "circle"
         }
     }
-}
 
-struct SidebarItem: View {
-    let title: String
-    let icon: String
-    let isSelected: Bool
-    let isHovered: Bool
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
-            Text(title)
-                .font(.system(size: 15, weight: .medium))
-            Spacer()
-        }
-        .foregroundColor(isSelected ? .white : (isHovered ? DesignSystem.textDark : DesignSystem.textMuted))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-            ZStack {
-                if isSelected {
-                    DesignSystem.textDark
-                } else if isHovered {
-                    Color.white.opacity(0.6)
+    private var sessionList: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !viewModel.isSidebarCollapsed {
+                Text("Sessions")
+                    .font(LumoraType.metadata)
+                    .foregroundStyle(LumoraColor.muted)
+                    .padding(.top, 8)
+            }
+
+            ForEach(viewModel.sessions) { session in
+                SessionRow(session: session, isCollapsed: viewModel.isSidebarCollapsed, isSelected: viewModel.selectedSessionID == session.id) {
+                    viewModel.select(session)
                 }
             }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DesignSystem.cornerRadiusMedium, style: .continuous))
+        }
+    }
+
+    private var proFooter: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(viewModel.isSidebarCollapsed ? "Pro" : "Lumora Pro")
+                .font(LumoraType.section)
+            if !viewModel.isSidebarCollapsed {
+                Text("Unlimited AI context")
+                    .font(LumoraType.metadata)
+                    .foregroundStyle(LumoraColor.muted)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.32), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
